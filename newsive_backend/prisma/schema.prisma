@@ -1,0 +1,169 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum FriendRequestStatus {
+  PENDING
+  ACCEPTED 
+  REJECTED
+}
+
+enum NotificationType {
+  FRIEND_REQUEST
+  FRIEND_ACCEPTED
+  SYSTEM
+}
+
+enum MediaType {
+  IMAGE
+  VIDEO
+}
+
+enum Gender {
+  male
+  female
+  other
+}
+
+enum RoomType {
+  DIRECT
+  GROUP
+  GLOBAL
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  username  String   @unique
+  password  String
+  nickname  String
+
+  birthday  DateTime? @db.Date
+  gender    Gender?
+
+  profileImgUrl String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  notifications  Notification[]
+
+  friends  Friend[] @relation("UserFriends")
+  friendOf Friend[] @relation("UserFriendsReverse")
+
+  sentFriendRequests     FriendRequest[] @relation("SentFriendRequests")
+  receivedFriendRequests FriendRequest[] @relation("ReceivedFriendRequests")
+
+  chatRooms ChatRoomMember[]
+  messages  Message[]
+}
+
+
+
+model Notification {
+  id        Int @id @default(autoincrement())
+  userId    Int
+  type      NotificationType
+  message   String
+  link      String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+}
+
+
+
+model News {
+  id            Int      @id @default(autoincrement())
+  title         String
+  summary       String?
+  thumbnailUrl  String?
+  originalLink  String   @unique
+  sourceName    String
+  publishedAt   DateTime  
+  createdAt     DateTime @default(now())
+
+  @@index([publishedAt])
+}
+
+model Friend {
+  id           Int      @id @default(autoincrement())
+  userId       Int
+  friendUserId Int
+  createdAt    DateTime @default(now())
+
+  user   User @relation("UserFriends", fields: [userId], references: [id])
+  friend User @relation("UserFriendsReverse", fields: [friendUserId], references: [id])
+
+  @@unique([userId, friendUserId])
+}
+
+model FriendRequest {
+  id Int @id @default(autoincrement())
+
+  userId       Int
+  friendUserId Int
+
+  status    FriendRequestStatus @default(PENDING)
+  createdAt DateTime @default(now())
+
+  user       User @relation("SentFriendRequests", fields: [userId], references: [id])
+  friendUser User @relation("ReceivedFriendRequests", fields: [friendUserId], references: [id])
+
+  @@unique([userId, friendUserId])
+}
+
+model ChatRoom {
+  id  String @id @default(cuid())
+  type RoomType @default(DIRECT)
+  createdAt DateTime @default(now())
+
+  members   ChatRoomMember[]
+  messages  Message[]
+}
+
+model ChatRoomMember {
+  id        String   @id @default(cuid())
+  roomId   String
+  userId   Int
+  joinedAt DateTime @default(now())
+
+  room     ChatRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([roomId, userId])
+}
+
+model Message {
+  id        String   @id @default(cuid())
+  roomId   String
+  senderId  Int
+  content  String?
+  isDeleted Boolean @default(false)
+  createdAt DateTime @default(now())
+  editedAt DateTime?
+
+  medias MessageMedia[]  
+
+  room     ChatRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  sender   User     @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, createdAt])
+}
+
+model MessageMedia {
+  id        String   @id @default(cuid())
+  messageId String
+  type      MediaType
+  url       String
+  createdAt DateTime @default(now())
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([messageId])
+}
